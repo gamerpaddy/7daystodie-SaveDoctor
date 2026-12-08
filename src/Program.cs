@@ -152,7 +152,7 @@ public static class Server
             c.Response.Headers.CacheControl = "no-store";
             return Results.Content(ReadEmbedded("wwwroot/gameoptions.json"), "application/json; charset=utf-8");
         });
-        foreach (var script in new[] { "viewer3d.js", "worldtools.js", "schematics.js", "trim.js", "history.js", "players.js", "kits.js", "objects.js", "gameoptions.js" })
+        foreach (var script in new[] { "viewer3d.js", "worldtools.js", "schematics.js", "trim.js", "history.js", "itemids.js", "players.js", "kits.js", "objects.js", "gameoptions.js" })
             app.MapGet("/" + script, (HttpContext c) =>
             {
                 c.Response.Headers.CacheControl = "no-store";

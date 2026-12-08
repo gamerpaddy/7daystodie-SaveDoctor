@@ -27,6 +27,7 @@ public static partial class Api
         MapHistory(app, Need);
         MapPlayers(app, Need);
         MapObjects(app, Need);
+        MapItemIds(app, Need);
 
         // ───────────── block palette for the editor ─────────────
         app.MapGet("/api/world/palette", () =>

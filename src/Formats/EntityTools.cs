@@ -98,6 +98,31 @@ public static class EntityTools
         return d;
     }
 
+    /// <summary>Applies an item id map to everything item-like in an entity (dropped item, trader stock, held item, bag, the mirrored bag of loot containers / backpacks).
+    /// With a counting-only remapper nothing is changed. Returns true when something is (or would be) affected.</summary>
+    public static bool RemapItems(EntRec rec, ItemRemapper rm, GameData g)
+    {
+        var e = rec.E;
+        bool ch = rm.Ecd(e, g);
+        var kind = KindOf(e, g);
+        var cd = ParseContainerData(e, kind, g, out var mirror);
+        if (cd != null && mirror != null)
+        {
+            byte[] Rebuild(Grid gr)
+            {
+                using var ms = new MemoryStream(); using var w = new BinaryWriter(ms);
+                w.Write(e.EntityData.AsSpan(0, HeadLen(e.EntityData)));
+                if (cd.IsBackpack) w.Write(cd.RefPlayer ?? 0); else { w.Str(cd.Loot ?? ""); w.Str(cd.Name ?? ""); }
+                w.Write(new BagBlob { Grid = gr }.Write()); w.Flush();
+                return ms.ToArray();
+            }
+            if (!BinUtil.SameBytes(Rebuild(mirror), e.EntityData)) { if (rm.Probe().Grid(mirror)) rm.Skip($"a {g.EntityClassName(e.EntityClass)} stores its inventory in a layout SaveDoctor cannot reproduce"); }
+            else if (rm.Grid(mirror)) { if (rm.Mutate) e.EntityData = Rebuild(mirror); ch = true; }
+        }
+        if (ch && rm.Mutate) rec.Dirty = true;
+        return ch;
+    }
+
     public static void Apply(EntRec rec, EntityEdit ed, GameData g)
     {
         if (!rec.Editable) throw new InvalidOperationException("This entity cannot be edited safely (its stored layout is not reproduced exactly).");

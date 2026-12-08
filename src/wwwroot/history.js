@@ -3,7 +3,7 @@
 (function () {
   const { fmtN } = WT;
   const when = t => { const d = new Date(t); return isNaN(d) || d.getFullYear() < 2000 ? '?' : d.toLocaleString(); };
-  const REASON = { auto: 'automatic snapshot', manual: 'manual snapshot', 'edit-blocks': 'block editor', 'paste-schematic': 'schematic paste', 'trim-world': 'world trim', 'reset-loot': 'loot reset', 'edit-container': 'container edit', 'remove-damaged-chunks': 'removed damaged chunks', 'restore-history': 'history restore', 'restore-chunks-history': 'history restore (chunks)', 'restore-player-history': 'history restore (player)' };
+  const REASON = { auto: 'automatic snapshot', manual: 'manual snapshot', 'edit-blocks': 'block editor', 'paste-schematic': 'schematic paste', 'trim-world': 'world trim', 'reset-loot': 'loot reset', 'edit-container': 'container edit', 'remove-damaged-chunks': 'removed damaged chunks', 'restore-history': 'history restore', 'restore-chunks-history': 'history restore (chunks)', 'restore-player-history': 'history restore (player)', 'item-id-remap': 'item id repair' };
 
   WT.register('history', '🕘 History & restore', async el => {
     const r = await api('/api/history/list');

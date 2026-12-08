@@ -92,5 +92,46 @@ public static partial class SelfTest
             Check(rejected, "a damaged sign store is rejected by the checksum");
         }
         catch (Exception ex) { Check(false, "drawn sign store", ex.Message); }
+        ItemIdTests(g);
+    }
+
+    static NameIdMap Nim(params (string n, int id)[] e) => new() { Entries = e.Select(x => new NimEntry { Name = x.n, Id = x.id }).ToList() };
+
+    /// <summary>Swapped / overwritten item ids: table comparison, repair plans and the id rewrite inside inventories.</summary>
+    static void ItemIdTests(GameData g)
+    {
+        Console.WriteLine("  item id repair:");
+        const int a = 130000, b = 130001, c = 130002, n = 130003;
+        var old = Nim(("gunA", a), ("gunB", b), ("modC", c));
+        var swapped = Nim(("gunA", b), ("gunB", a), ("modC", c), ("newMod", n));
+        var cmp = ItemIdTools.Compare(old, swapped, true);
+        Check(cmp.Moved.Count == 2 && cmp.Swaps.Count == 1 && cmp.Added.Count == 1 && cmp.Removed.Count == 0, "comparison finds the swapped pair and the new name", $"{cmp.Moved.Count} moved, {cmp.Swaps.Count} swap(s)");
+        var plan = ItemIdTools.Restore(swapped, old);
+        Check(plan.Map.Count == 2 && plan.Map[b] == a && plan.Map[a] == b && plan.Table!.Single(e => e.Name == "newMod").Id == n && plan.Table!.Single(e => e.Name == "gunA").Id == a, "restore plan swaps the ids back and leaves new names alone");
+
+        // a new mod took over the id of gunA, which moved away
+        var taken = Nim(("newMod", a), ("gunA", n), ("gunB", b), ("modC", c));
+        var p2 = ItemIdTools.Restore(taken, old);
+        var t2 = p2.Table!.ToDictionary(e => e.Name, e => e.Id);
+        Check(t2["gunA"] == a && t2["gunB"] == b && t2["modC"] == c && t2["newMod"] != a && t2.Values.Distinct().Count() == t2.Count, "restore gives the old id back and moves the new name to a free id", "newMod → " + t2["newMod"]);
+        Check(p2.Map[n] == a && p2.Map[a] == t2["newMod"], "…and the data map follows the names");
+
+        var sw = ItemIdTools.Swap(old, "gunA", "gunB");
+        Check(sw.Map[a] == b && sw.Map[b] == a && sw.Table!.Single(e => e.Name == "gunA").Id == b, "manual swap exchanges the two ids");
+        var cv = ItemIdTools.Convert(old, swapped);
+        Check(cv.Table == null && cv.Map[b] == a && cv.Map[a] == b, "convert maps the numbers of the table the data was written with onto the right table");
+
+        // inventory: swap two types at once, including an installed mod
+        Stack S(int type, int count, params int[] mods) => new() { Count = count, Item = new ItemVal { Type = type, Quality = 3, Mods = mods.Select(m => (ItemVal?)new ItemVal { Type = m, Mods = new(), Cosmetics = new() }).ToList(), Cosmetics = new() } };
+        var grid = new Grid { Width = 3, Height = 1, Items = { S(a, 1, c), S(b, 5), new Stack() } };
+        grid.Prefs = new Pref { PlayerId = 1, Toolbelt = new() { S(a, 1) } };
+        var rm = new ItemRemapper(sw.Map) { Cat = "test" };
+        bool ch = rm.Grid(grid);
+        using var ms = new MemoryStream(); using (var w = new BinaryWriter(ms)) { grid.Write(w); w.Flush(); }
+        using var rd = new BinaryReader(new MemoryStream(ms.ToArray()));
+        var back = Grid.Read(rd, g);
+        Check(ch && back.Items[0].Item.Type == b && back.Items[1].Item.Type == a && back.Items[0].Item.Mods![0]!.Type == c && back.Prefs!.Toolbelt![0].Item.Type == b && rm.Changed["test"] == 3, "stacks, installed mods and toolbelt preferences are rewritten and read back", $"{rm.Changed["test"]} values");
+        var probe = new ItemRemapper(sw.Map, false) { Cat = "x" };
+        Check(probe.Grid(back) && back.Items[0].Item.Type == b, "a counting-only pass changes nothing");
     }
 }

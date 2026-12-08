@@ -12,8 +12,8 @@ public sealed class GameData
 {
     readonly SaveCtx ctx;
     public Dictionary<int, string> BlockNames { get; } = new();
-    public Dictionary<int, string> ItemNames { get; } = new();   // ids are the full ids (>= 65536)
-    public Dictionary<string, int> ItemIds { get; } = new(StringComparer.OrdinalIgnoreCase);
+    public Dictionary<int, string> ItemNames { get; private set; } = new();   // ids are the full ids (>= 65536)
+    public Dictionary<string, int> ItemIds { get; private set; } = new(StringComparer.OrdinalIgnoreCase);
     public Dictionary<string, int> BlockIds { get; } = new(StringComparer.OrdinalIgnoreCase);
     public HashSet<string> ModifierItemNames { get; } = new(StringComparer.OrdinalIgnoreCase);
     public Dictionary<int, string> EntityClassNames { get; } = new();
@@ -46,6 +46,15 @@ public sealed class GameData
     }
 
     public const int ItemsStartHere = 65536;
+
+    /// <summary>The same game data, but with another item id table (to read data back as the game will read it after a table change).</summary>
+    public GameData WithItemTable(IEnumerable<(int id, string name)> table)
+    {
+        var c = (GameData)MemberwiseClone();
+        c.ItemNames = new(); c.ItemIds = new(StringComparer.OrdinalIgnoreCase);
+        foreach (var (id, n) in table) { c.ItemNames[id] = n; c.ItemIds[n] = id; }
+        return c;
+    }
 
     public GameData(SaveCtx ctx)
     {
