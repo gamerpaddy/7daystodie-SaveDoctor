@@ -141,11 +141,26 @@ public static class ItemIdTools
         return plan;
     }
 
-    /// <summary>Exchange the numbers of two names (table and stored items).</summary>
+    /// <summary>A name as typed, or an item id (65537, or the short form 1 for 65537) → the name in the table.</summary>
+    static string ResolveItem(NameIdMap m, Dictionary<string, int> names, string s)
+    {
+        s = (s ?? "").Trim();
+        if (names.ContainsKey(s)) return s;
+        if (int.TryParse(s, out int id))
+        {
+            var hit = m.Entries.FirstOrDefault(e => e.Id == id) ?? (id < GameData.ItemsStartHere ? m.Entries.FirstOrDefault(e => e.Id == id + GameData.ItemsStartHere) : null);
+            if (hit != null) return hit.Name;
+            throw new InvalidOperationException($"No item with id {id} is in the table.");
+        }
+        return s;
+    }
+
+    /// <summary>Exchange the numbers of two items given by name or id (table and stored items).</summary>
     public static ItemIdPlan Swap(NameIdMap current, string a, string b)
     {
         var plan = new ItemIdPlan { Mode = "swap", Table = new List<NimEntry>() };
         var N = NameToId(current);
+        a = ResolveItem(current, N, a); b = ResolveItem(current, N, b);
         if (!N.TryGetValue(a, out int ia)) throw new InvalidOperationException($"'{a}' is not in the table.");
         if (!N.TryGetValue(b, out int ib)) throw new InvalidOperationException($"'{b}' is not in the table.");
         if (a == b) throw new InvalidOperationException("Pick two different items.");

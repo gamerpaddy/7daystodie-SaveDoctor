@@ -118,6 +118,9 @@ public static partial class SelfTest
 
         var sw = ItemIdTools.Swap(old, "gunA", "gunB");
         Check(sw.Map[a] == b && sw.Map[b] == a && sw.Table!.Single(e => e.Name == "gunA").Id == b, "manual swap exchanges the two ids");
+        var swId = ItemIdTools.Swap(old, a.ToString(), b.ToString());
+        var swMix = ItemIdTools.Swap(old, "gunA", b.ToString());
+        Check(swId.Map[a] == b && swMix.Map[b] == a && swId.Table!.Single(e => e.Name == "gunB").Id == a, "swap accepts ids as well as names");
         var cv = ItemIdTools.Convert(old, swapped);
         Check(cv.Table == null && cv.Map[b] == a && cv.Map[a] == b, "convert maps the numbers of the table the data was written with onto the right table");
 

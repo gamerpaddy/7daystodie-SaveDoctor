@@ -77,7 +77,7 @@
     const modes = [
       ['restore', 'The OLD table is right', 'Put the old table back (names that only the new table has keep working) and convert every stored item from the current numbers to the old ones. Use this when the game has been running with the wrong table.'],
       ['convert', 'The CURRENT table is right', 'Leave the table alone and convert stored items that were written with the old table to the current numbers. Use this when you already fixed the table by hand.'],
-      ['swap', 'Swap two items by hand', 'Exchange the ids of two items in the table and in every stored item – no backup needed.'],
+      ['swap', 'Swap two items by hand', 'Exchange the ids of two items (type a name or an id such as 65537) in the table and in every stored item – no backup needed.'],
     ];
     box.append(h('div', { class: 'card' }, modes.map(([id, label, desc]) => h('label', { style: 'display:flex;gap:8px;align-items:flex-start;margin:6px 0;cursor:pointer' },
       h('input', { type: 'radio', name: 'itemmode', checked: st.mode === id, onchange: () => { st.mode = id; if (id === 'convert') st.writeTable = false; else st.writeTable = true; drawRepair(); } }), h('span', {}, h('b', {}, label), h('div', { class: 'muted' }, desc))))));
@@ -86,7 +86,7 @@
     else {
       const dl = h('datalist', { id: 'itemnames' });
       api('/api/items/names').then(l => dl.append(...l.map(x => h('option', { value: x[0] }, x[1]))));
-      opts.append(dl, h('div', { class: 'row' }, 'Swap', h('input', { type: 'text', list: 'itemnames', value: st.a, placeholder: 'item name', style: 'width:220px', onchange: e => st.a = e.target.value }), 'with', h('input', { type: 'text', list: 'itemnames', value: st.b, placeholder: 'item name', style: 'width:220px', onchange: e => st.b = e.target.value })));
+      opts.append(dl, h('div', { class: 'row' }, 'Swap', h('input', { type: 'text', list: 'itemnames', value: st.a, placeholder: 'item name or id', style: 'width:220px', onchange: e => st.a = e.target.value }), 'with', h('input', { type: 'text', list: 'itemnames', value: st.b, placeholder: 'item name or id', style: 'width:220px', onchange: e => st.b = e.target.value })));
     }
     const chk = (key, label, dis) => h('label', { style: 'display:flex;gap:6px;align-items:center' }, h('input', { type: 'checkbox', checked: st[key], disabled: dis, onchange: e => st[key] = e.target.checked }), label);
     opts.append(h('div', { class: 'row', style: 'margin-top:8px;flex-wrap:wrap' }, st.mode === 'convert' ? null : chk('writeTable', 'rewrite itemmappings.nim'), chk('convertData', 'convert stored items'), '→',
@@ -105,7 +105,7 @@
 
   async function run(result, apply) {
     if (st.mode !== 'swap' && !st.ref) throw new Error('Pick the old table first.');
-    if (st.mode === 'swap' && (!st.a || !st.b)) throw new Error('Enter the two item names.');
+    if (st.mode === 'swap' && (!st.a || !st.b)) throw new Error('Enter the two items (name or id).');
     if (apply && !WT.needWrite()) return;
     result.replaceChildren(h('div', { class: 'muted' }, 'Working out the plan…'));
     const plan = await api('/api/items/plan', { body: payload(false) });
