@@ -61,7 +61,7 @@
     }
     for (const p of r.pois) { g.strokeStyle = 'rgba(120,160,255,.9)'; g.lineWidth = 1; g.strokeRect(((p.minX / 16) - minX) * px, ((p.minZ / 16) - minZ) * px, ((p.maxX - p.minX + 1) / 16) * px, ((p.maxZ - p.minZ + 1) / 16) * px); }
     const tip = h('div', { class: 'mono muted', style: 'min-height:20px' }, 'hover the map');
-    cv.onmousemove = e => { const b = cv.getBoundingClientRect(); const cx = minX + Math.floor((e.clientX - b.left) / b.width * w), cz = minZ + Math.floor((e.clientY - b.top) / b.height * hh); const m = info.get(cx + ',' + cz); tip.textContent = `chunk ${cx}, ${cz} (blocks ${cx * 16}…, ${cz * 16}…) – ` + (m === undefined ? 'not saved' : m === 0 ? 'would be removed' : 'kept: ' + REASONS.filter(x => m & x[0]).map(x => x[1]).join(', ')); };
+    cv.onmousemove = e => { const b = cv.getBoundingClientRect(); const cx = minX + Math.floor((e.clientX - b.left) / b.width * w), cz = minZ + Math.floor((e.clientY - b.top) / b.height * hh); const m = info.get(cx + ',' + cz); tip.textContent = `chunk ${cx}, ${cz} (blocks ${cx * 16}…, ${cz * 16}…) – ` + (m === undefined ? 'not saved' : m === 0 ? 'would be removed' : T('kept: {0}', REASONS.filter(x => m & x[0]).map(x => T(x[1])).join(', '))); };
     out.append(h('div', { class: 'cards' },
       h('div', { class: 'stat' }, h('b', {}, fmtN(r.total)), h('span', {}, 'chunks stored')),
       h('div', { class: 'stat' }, h('b', { class: 'ok' }, fmtN(r.kept)), h('span', {}, 'kept')),

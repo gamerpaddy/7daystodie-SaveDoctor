@@ -253,7 +253,7 @@
     el.append(chips, h('div', { class: 'row' }, q), out);
     async function load() {
       let r; for (;;) { r = await api('/api/world/objects?' + qs({ kind: st.kind, q: st.q })); if (!r.building) break; await new Promise(res => setTimeout(res, 400)); }
-      chips.replaceChildren(...KINDS.map(([k, l]) => h('button', { class: st.kind === k ? 'primary' : '', onclick: () => { st.kind = k; load(); } }, `${l} (${r.counts[k] || 0})`)));
+      chips.replaceChildren(...KINDS.map(([k, l]) => h('button', { class: st.kind === k ? 'primary' : '', onclick: () => { st.kind = k; load(); } }, `${T(l)} (${r.counts[k] || 0})`)));
       out.replaceChildren();
       if (!r.results.length) { out.append(h('div', { class: 'card muted' }, 'Nothing of this kind in the world' + (st.q ? ' matches the filter.' : '.'))); return; }
       out.append(h('table', {}, h('tr', {}, ['Name', 'Details', 'Position', 'Owner', ''].map(x => h('th', {}, x))), r.results.map(o => {
@@ -318,8 +318,8 @@
       const sev = g.severity === 'error' ? 'err' : g.severity === 'warn' ? 'warn' : 'muted';
       const rows = h('div', { style: 'display:none' });
       rows.append(h('table', {}, g.sample.slice(0, 100).map(i => h('tr', {}, h('td', { class: 'muted' }, i.message), h('td', {}, WT.posLink(i.x, i.y, i.z)), h('td', {}, i.index >= 0 ? h('button', { class: 'small', onclick: () => guarded(() => WT.openEntity(i.cx, i.cz, i.index)) }, 'Entity') : (i.code === 'x' ? '' : h('button', { class: 'small', onclick: () => guarded(() => WT.inspect(i.x, i.y, i.z)) }, 'Inspect')))))));
-      out.append(h('div', { class: 'card' }, h('div', { class: 'row', style: 'margin:0' }, h('b', { class: sev }, `${fmtN(g.count)} × ${title}`), h('span', { class: 'muted' }, help),
-        FIXABLE.has(g.code) ? h('button', { class: 'small danger', onclick: () => guarded(async () => { if (!WT.needWrite()) return; if (!(await confirmBox('Fix "' + title + '"?', help + '\n\nAffects ' + g.count + ' finding(s). Every changed region file is backed up first.', 'Fix', true))) return; const res = await api('/api/world/check/fix', { body: { code: g.code } }); toast(res.message, 'ok', 10000); run(out, true); }) }, 'Fix all') : null,
+      out.append(h('div', { class: 'card' }, h('div', { class: 'row', style: 'margin:0' }, h('b', { class: sev }, `${fmtN(g.count)} × ${T(title)}`), h('span', { class: 'muted' }, help),
+        FIXABLE.has(g.code) ? h('button', { class: 'small danger', onclick: () => guarded(async () => { if (!WT.needWrite()) return; if (!(await confirmBox(T('Fix "{0}"?', T(title)), T(help) + '\n\n' + T('Affects {0} finding(s). Every changed region file is backed up first.', g.count), 'Fix', true))) return; const res = await api('/api/world/check/fix', { body: { code: g.code } }); toast(res.message, 'ok', 10000); run(out, true); }) }, 'Fix all') : null,
         h('button', { class: 'small', onclick: () => { rows.style.display = rows.style.display === 'none' ? '' : 'none'; } }, 'Show list')), rows));
     }
   }

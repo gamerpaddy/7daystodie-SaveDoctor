@@ -126,7 +126,7 @@
     const tip = h('div', { class: 'mono muted', style: 'min-height:20px' }, 'hover the map');
     cv.onmousemove = e => { const b = cv.getBoundingClientRect(); const cx = r.minCx + Math.floor((e.clientX - b.left) / b.width * w), cz = r.minCz + Math.floor((e.clientY - b.top) / b.height * hh); const v = val.get(cx + ',' + cz); tip.textContent = `chunk ${cx}, ${cz}  ·  blocks x ${cx * 16}…${cx * 16 + 15}, z ${cz * 16}…${cz * 16 + 15}  ·  ${v == null ? 'nothing' : fmtN(v)}`; };
     cv.onclick = e => { const b = cv.getBoundingClientRect(); const cx = r.minCx + Math.floor((e.clientX - b.left) / b.width * w), cz = r.minCz + Math.floor((e.clientY - b.top) / b.height * hh); guarded(() => WT.gotoBlock(cx * 16 + 8, cz * 16 + 8)); };
-    out.append(h('h3', {}, `Heat map: ${{ solid: 'blocks per chunk', block: 'matching blocks', container: 'containers', tileentity: 'tile entities', entity: 'creatures', tree: 'tree blocks per chunk', plantedtree: 'player-planted tree blocks per chunk', item: 'matching items in containers' }[kind]}${q ? ' "' + q + '"' : ''}`),
+    out.append(h('h3', {}, T('Heat map: {0}', T({ solid: 'blocks per chunk', block: 'matching blocks', container: 'containers', tileentity: 'tile entities', entity: 'creatures', tree: 'tree blocks per chunk', plantedtree: 'player-planted tree blocks per chunk', item: 'matching items in containers' }[kind])) + (q ? ' "' + q + '"' : '')),
       h('div', { class: 'muted' }, `${fmtN(r.total)} in total · strongest chunk ${fmtN(r.max)} · logarithmic colour scale (blue = few, red = many) · click a chunk to open its region`), tip, cv);
   }
 

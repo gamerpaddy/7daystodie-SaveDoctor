@@ -142,7 +142,7 @@ public static class Server
 
         app.MapGet("/", (HttpContext c) =>
         {
-            var html = ReadEmbedded("wwwroot/index.html").Replace("__TOKEN__", token);
+            var html = ReadEmbedded("wwwroot/index.html").Replace("__TOKEN__", token).Replace("__BUILD__", BuildInfo);
             c.Response.Headers.CacheControl = "no-store";
             return Results.Content(html, "text/html; charset=utf-8");
         });
@@ -152,7 +152,7 @@ public static class Server
             c.Response.Headers.CacheControl = "no-store";
             return Results.Content(ReadEmbedded("wwwroot/gameoptions.json"), "application/json; charset=utf-8");
         });
-        foreach (var script in new[] { "viewer3d.js", "worldtools.js", "schematics.js", "trim.js", "history.js", "itemids.js", "players.js", "kits.js", "objects.js", "gameoptions.js" })
+        foreach (var script in new[] { "i18n.js", "i18n.de.ui.js", "i18n.de.tools.js", "i18n.de.objects.js", "i18n.de.server.js", "viewer3d.js", "worldtools.js", "schematics.js", "trim.js", "history.js", "itemids.js", "players.js", "kits.js", "objects.js", "gameoptions.js" })
             app.MapGet("/" + script, (HttpContext c) =>
             {
                 c.Response.Headers.CacheControl = "no-store";
@@ -180,6 +180,25 @@ public static class Server
         var l = new TcpListener(IPAddress.Loopback, 0);
         l.Start(); int port = ((IPEndPoint)l.LocalEndpoint).Port; l.Stop();
         return port;
+    }
+
+    /// <summary>Build stamp shown in the UI header: exe build time + short hash of every embedded web file, so a stale build is obvious.</summary>
+    public static readonly string BuildInfo = ComputeBuildInfo();
+    static string ComputeBuildInfo()
+    {
+        var asm = Assembly.GetExecutingAssembly();
+        using var sha = System.Security.Cryptography.SHA256.Create();
+        foreach (var n in asm.GetManifestResourceNames().Where(x => x.StartsWith("wwwroot/")).OrderBy(x => x, StringComparer.Ordinal))
+        {
+            using var s = asm.GetManifestResourceStream(n)!;
+            var nb = Encoding.UTF8.GetBytes(n); sha.TransformBlock(nb, 0, nb.Length, null, 0);
+            var buf = new byte[s.Length]; s.ReadExactly(buf); sha.TransformBlock(buf, 0, buf.Length, null, 0);
+        }
+        sha.TransformFinalBlock(Array.Empty<byte>(), 0, 0);
+        var hash = Convert.ToHexString(sha.Hash!).Substring(0, 7).ToLowerInvariant();
+        string time = "";
+        try { time = File.GetLastWriteTime(Environment.ProcessPath ?? asm.Location).ToString("yyyy-MM-dd HH:mm"); } catch { }
+        return time + " · " + hash;
     }
 
     public static string ReadEmbedded(string name)

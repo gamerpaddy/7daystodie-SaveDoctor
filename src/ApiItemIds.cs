@@ -174,7 +174,7 @@ public static partial class Api
                 {
                     changed = rep.Changed.Where(kv => kv.Key != "").Select(kv => new { what = kv.Key, count = kv.Value }),
                     total = rep.Total,
-                    perItem = rep.PerId.OrderByDescending(kv => kv.Value).Take(60).Select(kv => new { name = Nm(kv.Key), from = kv.Key, to = plan!.Map.GetValueOrDefault(kv.Key), count = kv.Value }),
+                    perItem = rep.PerId.OrderByDescending(kv => kv.Value).Take(5000).Select(kv => new { name = Nm(kv.Key), from = kv.Key, to = plan!.Map.GetValueOrDefault(kv.Key), count = kv.Value }),
                     rep.FilesTouched, rep.RegionsTouched, rep.ChunksTouched, rep.FilesLeftOld,
                     rep.SkippedCount, skipped = rep.Skipped,
                     rep.TableMessage, rep.Applied,

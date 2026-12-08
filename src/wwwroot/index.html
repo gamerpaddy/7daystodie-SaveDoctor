@@ -43,7 +43,14 @@ code,.mono{font-family:var(--mono)}
 #banner{display:none;background:#5a1f1f;color:#ffd7d6;padding:7px 14px;font-size:13px}
 #banner.show{display:block}
 #body{flex:1;display:flex;min-height:0}
-#side{width:310px;min-width:240px;overflow:auto;background:var(--panel);border-right:1px solid var(--line);padding:8px 0}
+#side{width:310px;min-width:240px;display:flex;flex-direction:column;overflow:hidden;background:var(--panel);border-right:1px solid var(--line)}
+#sidehead{padding:8px 10px 6px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:5px;flex:none}
+#sidehead input[type=text]{width:100%}
+#sidehead label{font-size:12px;display:flex;gap:5px;align-items:center;cursor:pointer}
+#sidelist{flex:1;overflow:auto;padding:6px 0;min-height:0}
+.more{display:flex;gap:6px;padding:3px 12px 3px 18px;font-size:12px;color:var(--muted)}
+.more button{font-size:12px;padding:1px 8px}
+#langsel{padding:3px 6px}
 #main{flex:1;overflow:auto;padding:16px 20px;min-width:0}
 .grp{margin:2px 0}
 .grp>.gh{display:flex;align-items:center;gap:6px;padding:5px 12px;cursor:pointer;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.08em;user-select:none}
@@ -122,24 +129,37 @@ canvas.rg{image-rendering:pixelated;border:1px solid var(--line);border-radius:6
   <div id="top">
     <div class="brand">Save<span>Doctor</span></div>
     <div class="path" id="rootpath" title=""></div>
-    <button id="btnOpen">Open save…</button>
-    <button id="btnScan">Scan all</button>
-    <button id="btnSnap" title="Zip the whole save folder into the backup area">Snapshot backup</button>
-    <button id="btnBackups">Backups</button>
-    <button id="btnLog">Log</button>
+    <button id="btnOpen" data-i18n>Open save…</button>
+    <button id="btnScan" data-i18n>Scan all</button>
+    <button id="btnSnap" data-i18n data-i18n-title="Zip the whole save folder into the backup area">Snapshot backup</button>
+    <button id="btnBackups" data-i18n>Backups</button>
+    <button id="btnLog" data-i18n>Log</button>
     <div class="grow"></div>
+    <label class="muted" style="font-size:12px;display:flex;gap:5px;align-items:center" data-i18n-title="Only if you really know the game is not writing to this save"><input type="checkbox" id="chkForce"> <span data-i18n>allow writes while game runs</span></label>
     <span class="pill" id="srvpill">…</span>
-    <label class="muted" style="font-size:12px;display:flex;gap:5px;align-items:center" title="Only if you really know the game is not writing to this save"><input type="checkbox" id="chkForce"> allow writes while game runs</label>
+    <span class="muted mono" id="buildver" style="font-size:11px" data-i18n-title="Build: exe build time · hash of the embedded web files">build __BUILD__</span>
+    <select id="langsel" aria-label="Language" title="Language / Sprache"></select>
   </div>
   <div id="banner"></div>
   <div id="body">
-    <nav id="side"></nav>
+    <nav id="side">
+      <div id="sidehead">
+        <input type="text" id="sideq" autocomplete="off" spellcheck="false" data-i18n-placeholder="🔍 Player name, EOS ID, Steam ID, file…">
+        <label class="muted"><input type="checkbox" id="sideprob"> <span data-i18n>Problems only</span></label>
+      </div>
+      <div id="sidelist"></div>
+    </nav>
     <main id="main"></main>
   </div>
 </div>
 <div id="modal"><div class="box" id="modalbox"></div></div>
 <div id="toasts"></div>
 
+<script src="/i18n.js"></script>
+<script src="/i18n.de.ui.js"></script>
+<script src="/i18n.de.tools.js"></script>
+<script src="/i18n.de.objects.js"></script>
+<script src="/i18n.de.server.js"></script>
 <script src="/viewer3d.js"></script>
 <script src="/worldtools.js"></script>
 <script src="/schematics.js"></script>
@@ -168,11 +188,12 @@ function h(tag, attrs, ...kids) {
     if (k === 'class') e.className = v;
     else if (k === 'style') e.style.cssText = v;
     else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else if ((k === 'title' || k === 'placeholder' || k === 'alt' || k === 'aria-label') && typeof v === 'string') e.setAttribute(k, T(v));
     else if (k === 'value') e.value = v;
     else if (k === 'checked' || k === 'disabled' || k === 'selected') e[k] = !!v;
     else e.setAttribute(k, v === true ? '' : v);
   }
-  for (const kid of kids.flat(Infinity)) { if (kid == null || kid === false) continue; e.append(kid.nodeType ? kid : document.createTextNode(String(kid))); }
+  for (const kid of kids.flat(Infinity)) { if (kid == null || kid === false) continue; e.append(kid.nodeType ? kid : document.createTextNode(typeof kid === 'string' ? T(kid) : String(kid))); }
   return e;
 }
 async function api(path, opt = {}) {
@@ -232,7 +253,7 @@ function field(label, ...inputs) { return h('div', { class: 'field' }, h('label'
 /* ───────────────────────── state ───────────────────────── */
 const S = {
   state: null, files: [], scan: {}, scanRunning: false, sel: null, analysis: null, tab: 'issues',
-  model: null, dirty: false, hexJump: null, psub: 'general',
+  model: null, dirty: false, hexJump: null, psub: 'general', q: '', probOnly: false, groupCap: {},
   openGroups: { World: true, Players: true, Regions: true, 'Game state': true, 'Explored maps': false, 'Backup copies': false, 'Web map tiles': false, 'Config dumps': false },
 };
 function markDirty() { S.dirty = true; const b = $('#savebtn'); if (b) b.disabled = false; const t = $('#dirtytxt'); if (t) t.textContent = 'Unsaved changes'; }
@@ -288,32 +309,71 @@ function groupOf(f) {
   if (/\.dat$/i.test(r)) return 'Game state';
   return 'World';
 }
+const SIDE_PAGE = 100;      // rows shown per group before "show more" – saves can hold thousands of players / regions
+const GROUP_ORDER = ['World', 'Players', 'Regions', 'Game state', 'Explored maps', 'Web map tiles', 'Backup copies', 'Config dumps'];
+/** one searchable text per file: path (contains the Steam / EOS id for players) + player name label */
+function fileHay(f) { return f._hay || (f._hay = (f.rel + ' ' + (f.label || '')).toLowerCase()); }
+function sideMatches(f) {
+  if (S.probOnly) { const s = S.scan[f.rel]; if (!s || (s.worst !== 'Error' && s.worst !== 'Warn')) return false; }
+  if (S.q) { const hay = fileHay(f); for (const w of S.q.toLowerCase().split(/\s+/)) if (w && !hay.includes(w)) return false; }
+  return true;
+}
 function renderSide(keepScroll) {
-  const side = $('#side'); const st = side.scrollTop; side.replaceChildren();
+  const side = $('#sidelist'); const st = side.scrollTop; side.replaceChildren();
   if (!S.state || !S.state.open) { side.append(h('div', { class: 'sub', style: 'padding:12px' }, 'No save open.')); return; }
-  side.append(h('div', { class: 'item' + (S.sel === null ? ' sel' : ''), onclick: () => { S.sel = null; S.analysis = null; S.dirty = false; renderSide(true); renderMain(); } },
-    h('span', { class: 'dot ' + (S.scanRunning ? 'run' : overallDot()) }), h('span', { class: 'nm' }, 'Overview'),
-    h('span', { class: 'sz' }, S.scanRunning ? ((S.scanDone || 0) + '/' + (S.scanTotal || '?')) : '')));
-  side.append(h('div', { class: 'item' + (S.sel === '@world' ? ' sel' : ''), onclick: () => { S.sel = '@world'; S.analysis = null; S.dirty = false; renderSide(true); renderMain(); } },
-    h('span', { class: 'dot ok' }), h('span', { class: 'nm' }, '🌍 World tools'), h('span', { class: 'sz' }, 'search · edit')));
-  const order = ['World', 'Players', 'Regions', 'Game state', 'Explored maps', 'Web map tiles', 'Backup copies', 'Config dumps'];
+  const filtering = !!(S.q || S.probOnly);
+  const go = sel => () => { S.sel = sel; S.analysis = null; S.dirty = false; renderSide(true); renderMain(); };
+  {
+    side.append(h('div', { class: 'item' + (S.sel === null ? ' sel' : ''), onclick: go(null) },
+      h('span', { class: 'dot ' + (S.scanRunning ? 'run' : overallDot()) }), h('span', { class: 'nm' }, 'Overview'),
+      h('span', { class: 'sz' }, S.scanRunning ? ((S.scanDone || 0) + '/' + (S.scanTotal || '?')) : '')));
+    side.append(h('div', { class: 'item' + (S.sel === '@world' ? ' sel' : ''), onclick: go('@world') },
+      h('span', { class: 'dot ok' }), h('span', { class: 'nm' }, '🌍 World tools'), h('span', { class: 'sz' }, 'search · edit')));
+  }
   const groups = {}; for (const f of S.files) (groups[groupOf(f)] ||= []).push(f);
-  for (const g of order) {
-    const list = groups[g]; if (!list) continue;
-    const open = S.openGroups[g];
-    const bad = list.filter(f => { const s = S.scan[f.rel]; return s && s.worst === 'Error'; }).length;
-    const wrn = list.filter(f => { const s = S.scan[f.rel]; return s && s.worst === 'Warn'; }).length;
+  let shown = 0;
+  for (const g of GROUP_ORDER) {
+    const all = groups[g]; if (!all) continue;
+    // a .meta file is listed together with its player file, not on its own
+    const rels = g === 'Players' ? new Set(all.map(f => f.rel)) : null;
+    let list = rels ? all.filter(f => !(/\.ttp\.meta$/i.test(f.rel) && rels.has(f.rel.slice(0, -5)))) : all;
+    if (g === 'Players') list = list.slice().sort((a, b) => (a.label || a.rel).localeCompare(b.label || b.rel, undefined, { sensitivity: 'base', numeric: true }));
+    const bad = all.filter(f => { const s = S.scan[f.rel]; return s && s.worst === 'Error'; }).length;
+    const wrn = all.filter(f => { const s = S.scan[f.rel]; return s && s.worst === 'Warn'; }).length;
+    const matched = filtering ? list.filter(sideMatches) : list;
+    if (filtering && !matched.length) continue;
+    shown += matched.length;
+    const open = filtering || S.openGroups[g];       // while searching every group with a hit is expanded
+    let cap = S.groupCap[g] || SIDE_PAGE;
+    if (open && S.sel) { const i = matched.findIndex(f => S.sel === f.rel || S.sel === f.rel + '.meta'); if (i >= cap) cap = i + 1; }
+    const visible = open ? matched.slice(0, cap) : [];
     side.append(h('div', { class: 'grp' },
-      h('div', { class: 'gh', onclick: () => { S.openGroups[g] = !open; renderSide(true); } }, (open ? '▾ ' : '▸ ') + g,
-        h('span', { class: 'cnt' }, bad ? h('span', { class: 'err' }, bad + ' bad ') : '', wrn ? h('span', { class: 'warn' }, wrn + ' warn ') : '', list.length)),
-      open ? list.filter(f => !(g === 'Players' && /\.ttp\.meta$/i.test(f.rel) && list.some(x => x.rel === f.rel.slice(0, -5)))).map(f => {
+      h('div', { class: 'gh', onclick: () => { if (filtering) return; S.openGroups[g] = !open; renderSide(true); } }, (open ? '▾ ' : '▸ ') + T(g),
+        h('span', { class: 'cnt' }, bad ? h('span', { class: 'err' }, T('{0} bad', bad) + ' ') : '', wrn ? h('span', { class: 'warn' }, T('{0} warn', wrn) + ' ') : '', filtering ? matched.length + ' / ' + list.length : list.length)),
+      visible.map(f => {
         const s = S.scan[f.rel];
         const nm = f.label || (g === 'World' || g === 'Game state' ? f.rel : f.rel.replace(/^(Region|Player)\//, ''));
         return h('div', { class: 'item' + (S.sel === f.rel || S.sel === f.rel + '.meta' ? ' sel' : ''), title: f.rel + (s && s.top ? '\n' + s.top : ''), onclick: () => selectFile(f.rel) },
           h('span', { class: 'dot ' + (s ? dotClass(s.worst) : (S.scanRunning ? 'run' : '')) }), h('span', { class: 'nm' }, nm), h('span', { class: 'sz' }, fmtSize(f.size)));
-      }) : null));
+      }),
+      open && matched.length > visible.length ? h('div', { class: 'more' },
+        h('span', {}, T('{0} more', matched.length - visible.length)),
+        h('button', { onclick: () => { S.groupCap[g] = cap + 200; renderSide(true); } }, T('show {0} more', Math.min(200, matched.length - visible.length))),
+        h('button', { onclick: () => { S.groupCap[g] = matched.length; renderSide(true); } }, 'show all')) : null,
+      open && cap > SIDE_PAGE && matched.length <= cap && matched.length > SIDE_PAGE ? h('div', { class: 'more' }, h('button', { onclick: () => { S.groupCap[g] = SIDE_PAGE; renderSide(true); } }, 'show fewer')) : null));
   }
+  if (filtering && !shown) side.append(h('div', { class: 'sub', style: 'padding:12px' }, 'No file matches.'));
   if (keepScroll) side.scrollTop = st;
+}
+let sideTimer = null;
+function wireSideSearch() {
+  const q = $('#sideq');
+  q.addEventListener('input', () => { clearTimeout(sideTimer); sideTimer = setTimeout(() => { S.q = q.value.trim(); S.groupCap = {}; renderSide(); }, 120); });
+  q.addEventListener('keydown', e => {
+    if (e.key === 'Escape') { q.value = ''; S.q = ''; S.groupCap = {}; renderSide(); }
+    if (e.key === 'Enter') { const first = $('#sidelist .item[title]'); if (first) first.click(); }
+  });
+  $('#sideprob').addEventListener('change', e => { S.probOnly = e.target.checked; S.groupCap = {}; renderSide(); });
 }
 function overallDot() {
   let w = 0; for (const s of Object.values(S.scan)) { if (s.backupOf) continue; w = Math.max(w, sevOrder[s.worst]); }
@@ -766,7 +826,7 @@ function powerEditor(el, M) {
 /* ───────────────────────── stored vehicles / drones ───────────────────────── */
 function entitiesEditor(el, M) {
   const isVeh = M.kind === 'vehicles.dat';
-  if (!M.entities.length) { el.append(h('div', { class: 'card muted' }, 'No ' + (isVeh ? 'vehicles' : 'drones') + ' are stored in this file. (Vehicles/drones that are currently loaded in the world are saved inside the world chunks instead.)')); return; }
+  if (!M.entities.length) { el.append(h('div', { class: 'card muted' }, T(isVeh ? 'No vehicles are stored in this file. (Vehicles/drones that are currently loaded in the world are saved inside the world chunks instead.)' : 'No drones are stored in this file. (Vehicles/drones that are currently loaded in the world are saved inside the world chunks instead.)'))); return; }
   el.append(h('div', { class: 'card muted' }, 'Vehicles and drones that are not currently loaded in the world. Position changes take effect the next time the entity is loaded; deleting removes it permanently.'));
   M.entities.forEach((it, idx) => {
     const e = it.ecd, d = it.detail;
@@ -1202,7 +1262,7 @@ async function regionEditor(el, a) {
       legend.append(toggle('fog', 'dim unexplored for'), h('select', { onchange: e => { fogPlayer = e.target.value; draw(); } }, names.map(n => h('option', { value: n, selected: n === fogPlayer }, n))));
     }
     legend.append(h('span', { class: 'muted' }, '|'));
-    for (const t of Object.keys(ICON)) { const n = markers.filter(m => m.type === t).length; if (n || ['player', 'vehicle'].includes(t)) legend.append(toggle(t, ICON[t][0] + ' ' + ICON[t][3], n)); }
+    for (const t of Object.keys(ICON)) { const n = markers.filter(m => m.type === t).length; if (n || ['player', 'vehicle'].includes(t)) legend.append(toggle(t, ICON[t][0] + ' ' + T(ICON[t][3]), n)); }
   }
   el.append(legend, elseBox, h('div', { style: 'display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start' }, cv, side));
   drawLegend(); draw();
@@ -1210,7 +1270,7 @@ async function regionEditor(el, a) {
   terrain = new Image(); terrain.onload = draw; terrain.src = url('/api/region/topdown', { rel: a.rel });
   api('/api/region/markers?' + qs({ rel: a.rel })).then(r => {
     markers = r.markers; explored = r.explored || {}; elsewhere = r.elsewhere || [];
-    if (elsewhere.length) elseBox.append('Elsewhere: ', ...elsewhere.map(m => h('span', { style: 'margin-right:10px' }, ICON[m.type][0] + ' ' + m.label + ' is in region (' + m.rx + ', ' + m.rz + ') ', S.files.some(f => f.rel === `Region/r.${m.rx}.${m.rz}.7rg`) ? h('a', { href: '#', onclick: ev => { ev.preventDefault(); selectFile(`Region/r.${m.rx}.${m.rz}.7rg`); } }, 'open') : null)));
+    if (elsewhere.length) elseBox.append(T('Elsewhere:') + ' ', ...elsewhere.map(m => h('span', { style: 'margin-right:10px' }, T('{0} {1} is in region ({2}, {3})', ICON[m.type][0], m.label, m.rx, m.rz) + ' ', S.files.some(f => f.rel === `Region/r.${m.rx}.${m.rz}.7rg`) ? h('a', { href: '#', onclick: ev => { ev.preventDefault(); selectFile(`Region/r.${m.rx}.${m.rz}.7rg`); } }, 'open') : null)));
     drawLegend(); draw();
   }).catch(e => toast('Markers: ' + e.message, 'err'));
   if (bad.length) { sel.slot = bad[0].index; sel.cell = [bad[0].chunkX - rx * 32, bad[0].chunkZ - rz * 32]; draw(); showSlot(sel.slot); }
@@ -1261,6 +1321,18 @@ $('#chkForce').onchange = e => guarded(async () => { if (e.target.checked && !(a
 setInterval(() => { if (!document.hidden) guarded(refreshState); }, 8000);
 window.addEventListener('beforeunload', e => { if (S.dirty) { e.preventDefault(); e.returnValue = ''; } });
 
+wireSideSearch();
+(function wireLang() {
+  const sel = $('#langsel');
+  for (const [code, name] of I18N.LANGS) sel.append(h('option', { value: code, selected: code === I18N.lang }, name));
+  sel.onchange = () => I18N.setLang(sel.value);
+  I18N.onChange(() => {
+    document.title = T('SaveDoctor – 7 Days to Die save editor');
+    guarded(refreshState); renderSide(true);
+    if (!$('#modal').classList.contains('show')) renderMain();
+  });
+  I18N.applyStatic(); document.title = T('SaveDoctor – 7 Days to Die save editor');
+})();
 (async function init() {
   await guarded(async () => {
     await refreshState();

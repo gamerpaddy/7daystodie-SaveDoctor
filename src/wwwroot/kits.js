@@ -103,7 +103,7 @@
       body.replaceChildren(
         h('div', { class: 'row' }, h('label', { class: 'muted' }, 'Kit name'), h('input', { type: 'text', value: st.name, style: 'width:200px', onchange: e => { st.name = e.target.value.trim() || 'kit'; render(); } }),
           keys.map(k => h('label', { style: 'display:flex;gap:5px;align-items:center' }, h('input', { type: 'checkbox', checked: picked.has(k), onchange: e => { if (e.target.checked) picked.add(k); else picked.delete(k); render(); } }), opts.groups[k].label + ' (' + opts.groups[k].items.filter(s => s.count > 0 && s.item && s.item.type).length + ')'))),
-        h('div', { class: 'muted' }, `${recs.length} item stack(s): ` + (recs.length ? [...new Set(recs.map(r => r.item))].slice(0, 8).join(', ') + (new Set(recs.map(r => r.item)).size > 8 ? ', …' : '') : 'nothing selected')),
+        h('div', { class: 'muted' }, `${recs.length} item stack(s): ` + (recs.length ? [...new Set(recs.map(r => r.item))].slice(0, 8).join(', ') + (new Set(recs.map(r => r.item)).size > 8 ? ', …' : '') : T('nothing selected'))),
         missing.size ? h('div', { class: 'warn' }, missing.size + ' item(s) have no known name in this save (unknown ids) and were left out.') : null);
       if (!files.length) return;
       if (st.file >= files.length) st.file = 0;

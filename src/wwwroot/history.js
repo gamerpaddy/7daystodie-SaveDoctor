@@ -29,7 +29,7 @@
   async function compare(it, out) {
     out.replaceChildren(h('div', { class: 'muted' }, 'Comparing…'));
     const r = await api('/api/history/diff?' + qs({ a: it.id, b: 'live' }));
-    out.replaceChildren(h('h2', {}, 'Differences: ' + (REASON[it.reason] || it.reason) + ' · ' + when(it.time) + ' → now'));
+    out.replaceChildren(h('h2', {}, T('Differences: {0} → now', T(REASON[it.reason] || it.reason) + ' · ' + when(it.time))));
     if (!r.diff.length) { out.append(h('div', { class: 'card' }, h('b', { class: 'ok' }, 'Identical – nothing in the save differs from this backup.'))); out.scrollIntoView(); return; }
     const STX = { changed: ['changed', 'warn'], added: ['new since then', 'ok'], removed: ['deleted since then', 'err'] };
     out.append(h('table', {}, h('tr', {}, ['File', 'What', 'Then', 'Now', ''].map(x => h('th', {}, x))),

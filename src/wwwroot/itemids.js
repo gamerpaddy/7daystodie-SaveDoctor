@@ -11,7 +11,7 @@
 
   WT.register('itemids', '🔀 Item IDs', async el => {
     el.append(h('div', { class: 'card muted' },
-      'The game stores every item as a number; ', h('span', { class: 'mono' }, 'itemmappings.nim'), ' says which name belongs to which number. When a mod is added and the table is rewritten with different numbers, items in inventories, chests and vehicles silently turn into other items (two items "swap"). ',
+      Tn('The game stores every item as a number; {0} says which name belongs to which number. When a mod is added and the table is rewritten with different numbers, items in inventories, chests and vehicles silently turn into other items (two items "swap"). ', h('span', { class: 'mono' }, 'itemmappings.nim')),
       'Compare the table with an older copy to see exactly what moved, then repair it: the table is put right and every stored item is converted by name. Stop the game first – and keep the automatic backup / snapshot.'));
     const refs = await api('/api/items/references?' + qs({ rel: 'itemmappings.nim' }));
     st.refs = refs.items;
@@ -85,7 +85,7 @@
     if (st.mode !== 'swap') opts.append(h('div', { class: 'row' }, 'Old table from:', refSelect(), h('span', { class: 'muted' }, st.mode === 'restore' ? '(the backup from BEFORE the table went wrong)' : '(the table the stored items were written with)')));
     else {
       const dl = h('datalist', { id: 'itemnames' });
-      api('/api/items/names').then(l => dl.append(...l.map(x => h('option', { value: x[0] }, x[1]))));
+      api('/api/items/names').then(l => dl.append(...l.map(x => h('option', { value: x[0], label: x[0] + ' (' + x[1] + ')' }))));
       opts.append(dl, h('div', { class: 'row' }, 'Swap', h('input', { type: 'text', list: 'itemnames', value: st.a, placeholder: 'item name or id', style: 'width:220px', onchange: e => st.a = e.target.value }), 'with', h('input', { type: 'text', list: 'itemnames', value: st.b, placeholder: 'item name or id', style: 'width:220px', onchange: e => st.b = e.target.value })));
     }
     const chk = (key, label, dis) => h('label', { style: 'display:flex;gap:6px;align-items:center' }, h('input', { type: 'checkbox', checked: st[key], disabled: dis, onchange: e => st[key] = e.target.checked }), label);
@@ -104,6 +104,10 @@
   const payload = apply => ({ mode: st.mode, ref: st.ref, a: st.a, b: st.b, apply, writeTable: st.mode !== 'convert' && st.writeTable, convertData: st.convertData, players: st.players, vehicles: st.vehicles, world: st.world, since: st.since || null });
 
   async function run(result, apply) {
+    try { await run2(result, apply); } catch (e) { result.replaceChildren(h('div', { class: 'err' }, e.message || String(e))); throw e; }
+  }
+
+  async function run2(result, apply) {
     if (st.mode !== 'swap' && !st.ref) throw new Error('Pick the old table first.');
     if (st.mode === 'swap' && (!st.a || !st.b)) throw new Error('Enter the two items (name or id).');
     if (apply && !WT.needWrite()) return;
@@ -137,8 +141,12 @@
       h('div', { class: 'stat' }, h('b', {}, fmtN(r.filesTouched + r.regionsTouched)), h('span', {}, `files (${fmtN(r.chunksTouched)} chunks)`)),
       r.skippedCount ? h('div', { class: 'stat' }, h('b', { class: 'err' }, fmtN(r.skippedCount)), h('span', {}, 'places left unchanged')) : null));
     if (r.changed.length) result.append(h('table', {}, h('tr', {}, h('th', {}, 'Where'), h('th', {}, 'Item values')), r.changed.map(c => h('tr', {}, h('td', {}, CAT[c.what] || c.what), h('td', {}, fmtN(c.count))))));
-    if (r.perItem.length) result.append(h('details', { open: true }, h('summary', {}, 'Items affected'), h('table', {}, h('tr', {}, ['Item (as the data knows it now)', 'Id', '→ new id', 'Stored items'].map(x => h('th', {}, x))),
-      r.perItem.map(p => h('tr', {}, h('td', { class: 'mono' }, p.name), h('td', {}, p.from), h('td', {}, p.to), h('td', {}, fmtN(p.count)))))));
+    if (plan.moves.length) {
+      const cnt = new Map(r.perItem.map(p => [p.from, p.count]));
+      result.append(h('details', { open: true }, h('summary', {}, 'Items that get a new id'), h('table', {}, h('tr', {}, ['Item', 'Id now', '→ new id', 'Stored items found'].map(x => h('th', {}, x))),
+        plan.moves.slice(0, 300).map(m => h('tr', {}, h('td', { class: 'mono' }, m.name, m.note ? h('div', { class: 'muted', style: 'font-size:11px' }, m.note) : null), h('td', {}, m.from), h('td', {}, m.to), h('td', {}, fmtN(cnt.get(m.from) || 0))))),
+        plan.moves.length > 300 ? h('div', { class: 'muted' }, `… and ${plan.moves.length - 300} more`) : null));
+    }
     if (!r.total && plan.mapSize) result.append(h('div', { class: 'card muted' }, 'No stored item uses a changed id (in the selected parts of the save).' + (r.filesLeftOld ? ` ${r.filesLeftOld} file(s) were skipped as older than the cutoff.` : '')));
     if (!plan.mapSize) result.append(h('div', { class: 'card muted' }, 'Nothing to convert – the tables agree on every name.' + (plan.writesTable ? ' (The table itself may still change: removed names are put back.)' : '')));
     if (r.filesLeftOld) result.append(h('div', { class: 'muted' }, `${r.filesLeftOld} file(s) older than the cutoff were left alone.`));
